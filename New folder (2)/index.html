@@ -1,0 +1,742 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111313">
+  <title>Resolve Studio — Local creative workspace</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #111313;
+      --panel: #191c1b;
+      --panel-raised: #202422;
+      --line: #2b302d;
+      --text: #f2f2eb;
+      --muted: #9a9f98;
+      --soft: #c5c9c1;
+      --lime: #c4f06b;
+      --lime-dark: #27351b;
+      --coral: #ff9179;
+      --blue: #a7b9ff;
+      --radius: 16px;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; min-width: 320px; background: var(--bg); color: var(--text); }
+    button, input, textarea { font: inherit; }
+    button { color: inherit; }
+    .app { display: flex; min-height: 100vh; }
+    .sidebar {
+      position: fixed; inset: 0 auto 0 0; z-index: 5; display: flex; flex-direction: column;
+      width: 248px; padding: 27px 17px 18px; background: #151817; border-right: 1px solid var(--line);
+    }
+    .brand { display: flex; align-items: center; gap: 11px; padding: 0 10px 31px; }
+    .brand-mark {
+      display: grid; width: 35px; height: 35px; place-items: center; border-radius: 11px;
+      color: #141711; background: var(--lime); font-size: 19px; font-weight: 900;
+    }
+    .brand-name { font-size: 14px; font-weight: 700; letter-spacing: -.3px; }
+    .brand-caption { margin-top: 3px; color: var(--muted); font-size: 10px; letter-spacing: .12em; text-transform: uppercase; }
+    .nav-label { padding: 0 11px 9px; color: #717871; font-size: 10px; font-weight: 700; letter-spacing: .13em; text-transform: uppercase; }
+    .nav { display: grid; gap: 5px; }
+    .nav-button {
+      display: flex; align-items: center; gap: 12px; min-height: 43px; padding: 0 11px; border: 0;
+      border-radius: 10px; color: #aeb3ac; background: transparent; text-align: left; cursor: pointer;
+      font-size: 12px; transition: background .18s, color .18s;
+    }
+    .nav-button:hover { color: var(--text); background: #202422; }
+    .nav-button.active { color: var(--lime); background: #242a20; }
+    .nav-icon { display: grid; width: 18px; place-items: center; font-size: 15px; }
+    .nav-count { margin-left: auto; color: #777e75; font-size: 10px; }
+    .sidebar-bottom { margin-top: auto; }
+    .local-card { padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: #191c1b; }
+    .local-heading { display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 650; }
+    .status-dot { width: 7px; height: 7px; flex: 0 0 auto; border-radius: 50%; background: var(--coral); box-shadow: 0 0 0 3px #40271f; }
+    .status-dot.connected { background: var(--lime); box-shadow: 0 0 0 3px #354328; }
+    .local-card p { margin: 9px 0 0; color: var(--muted); font-size: 10px; line-height: 1.6; }
+    .local-card a { display: inline-block; margin-top: 9px; color: var(--lime); font-size: 10px; text-decoration: none; }
+    .main { width: calc(100% - 248px); margin-left: 248px; }
+    .topbar {
+      position: sticky; top: 0; z-index: 3; display: flex; height: 72px; align-items: center;
+      justify-content: space-between; padding: 0 42px; border-bottom: 1px solid #252927;
+      background: rgba(17, 19, 19, .9); backdrop-filter: blur(16px);
+    }
+    .crumb { color: var(--muted); font-size: 11px; }
+    .crumb strong { color: var(--text); font-weight: 550; }
+    .top-actions { display: flex; align-items: center; gap: 12px; }
+    .preview-pill, .tag {
+      display: inline-flex; align-items: center; gap: 7px; border: 1px solid #343a34; border-radius: 99px;
+      padding: 7px 10px; color: #c5c9c1; background: #1a1e1b; font-size: 10px; white-space: nowrap;
+    }
+    .preview-pill .status-dot { width: 6px; height: 6px; box-shadow: none; }
+    .avatar { display: grid; width: 31px; height: 31px; place-items: center; border: 1px solid #394038; border-radius: 50%; color: var(--lime); background: #222820; font-size: 10px; }
+    .menu-toggle { display: none; border: 0; background: transparent; font-size: 20px; cursor: pointer; }
+    .content { width: min(1120px, 100%); margin: 0 auto; padding: 39px 42px 56px; }
+    .page { display: none; animation: enter .25s ease both; }
+    .page.active { display: block; }
+    @keyframes enter { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+    .eyebrow { color: var(--lime); font-size: 10px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
+    h1 { margin: 10px 0 8px; font-size: clamp(26px, 3vw, 36px); font-weight: 570; letter-spacing: -1.4px; }
+    h2 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -.25px; }
+    h3 { margin: 0; font-size: 12px; font-weight: 600; }
+    p { color: var(--muted); }
+    .intro { max-width: 690px; margin: 0; color: var(--muted); font-size: 13px; line-height: 1.7; }
+    .intro strong { color: var(--soft); font-weight: 550; }
+    .notice {
+      display: flex; align-items: flex-start; gap: 12px; margin: 25px 0 25px; padding: 13px 15px;
+      border: 1px solid #3b432e; border-radius: 11px; color: #d7ddc9; background: #1b2117;
+      font-size: 11px; line-height: 1.6;
+    }
+    .notice-icon { color: var(--lime); font-size: 15px; }
+    .notice strong { color: var(--lime); font-weight: 650; }
+    .hero {
+      position: relative; display: grid; grid-template-columns: 1.14fr .86fr; gap: 24px; overflow: hidden;
+      min-height: 230px; padding: 28px; border: 1px solid #343a31; border-radius: var(--radius);
+      background: radial-gradient(ellipse at 82% 30%, #333b29 0, transparent 39%), linear-gradient(120deg, #242920, #1a1e1b 65%);
+    }
+    .hero-copy { position: relative; z-index: 1; align-self: center; }
+    .hero h2 { max-width: 440px; margin: 8px 0 10px; font-size: clamp(23px, 3vw, 34px); font-weight: 550; line-height: 1.13; letter-spacing: -1.1px; }
+    .hero p { max-width: 410px; margin: 0; font-size: 11px; line-height: 1.65; }
+    .hero-actions { display: flex; gap: 9px; margin-top: 20px; }
+    .button {
+      display: inline-flex; min-height: 36px; align-items: center; justify-content: center; gap: 8px;
+      padding: 0 13px; border: 1px solid #3b4239; border-radius: 8px; color: #e5e8df; background: #252a25;
+      font-size: 10px; font-weight: 600; text-decoration: none; cursor: pointer; transition: .18s ease;
+    }
+    .button:hover { border-color: #687255; background: #30362c; }
+    .button.primary { border-color: var(--lime); color: #171b13; background: var(--lime); }
+    .button.primary:hover { background: #d3fa82; }
+    .button.small { min-height: 30px; padding: 0 10px; font-size: 10px; }
+    .button:focus-visible, .nav-button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
+    .hero-art { position: relative; display: grid; min-height: 175px; place-items: center; }
+    .orbit { position: absolute; width: min(220px, 100%); aspect-ratio: 1; border: 1px solid #626b4f; border-radius: 50%; opacity: .48; }
+    .orbit:before, .orbit:after { position: absolute; inset: 18px; border: 1px solid #626b4f; border-radius: 50%; content: ""; }
+    .orbit:after { inset: 38px; }
+    .art-card { position: relative; z-index: 1; width: 202px; padding: 13px; border: 1px solid #4d5545; border-radius: 12px; background: #191d19; box-shadow: 0 16px 40px #0005; transform: rotate(-4deg); }
+    .art-top { display: flex; justify-content: space-between; color: #a7ae9c; font-size: 8px; }
+    .art-preview { display: grid; height: 88px; margin: 10px 0; place-items: center; border-radius: 7px; background: linear-gradient(135deg, #37422e, #202822 58%, #514136); }
+    .art-title { color: #f5f1e8; font-family: Georgia, serif; font-size: 23px; letter-spacing: -1px; text-shadow: 0 2px 8px #0008; }
+    .art-subtitle { margin-top: 4px; color: #cdd7b8; font-size: 7px; letter-spacing: .17em; text-align: center; text-transform: uppercase; }
+    .art-timeline { display: flex; gap: 4px; height: 4px; }
+    .art-timeline span { border-radius: 5px; background: #627444; }
+    .art-timeline span:nth-child(1) { width: 36%; background: var(--lime); }
+    .art-timeline span:nth-child(2) { width: 25%; }
+    .art-timeline span:nth-child(3) { flex: 1; background: #333a31; }
+    .section-heading { display: flex; align-items: end; justify-content: space-between; margin: 28px 0 13px; }
+    .section-heading p { margin: 5px 0 0; font-size: 10px; }
+    .text-link { border: 0; color: var(--lime); background: none; font-size: 10px; cursor: pointer; }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .stat-card, .panel { border: 1px solid var(--line); border-radius: 13px; background: var(--panel); }
+    .stat-card { display: flex; min-height: 90px; align-items: center; gap: 12px; padding: 16px; }
+    .stat-icon { display: grid; width: 35px; height: 35px; place-items: center; border-radius: 10px; font-size: 14px; }
+    .stat-icon.green { color: var(--lime); background: #28331f; }
+    .stat-icon.pink { color: var(--coral); background: #33231f; }
+    .stat-icon.blue { color: var(--blue); background: #242a39; }
+    .stat-value { font-size: 17px; font-weight: 600; letter-spacing: -.4px; }
+    .stat-label { margin-top: 4px; color: var(--muted); font-size: 9px; }
+    .dashboard-grid { display: grid; grid-template-columns: 1.1fr .9fr; gap: 13px; }
+    .panel { padding: 17px; }
+    .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .panel-head p { margin: 4px 0 0; font-size: 9px; }
+    .caption-list { display: grid; gap: 0; margin-top: 14px; }
+    .caption-row { display: grid; grid-template-columns: 51px 1fr; gap: 10px; padding: 9px 0; border-top: 1px solid #292e2b; font-size: 10px; }
+    .timecode { color: #899184; font-variant-numeric: tabular-nums; }
+    .caption-text { color: #d9ddd5; }
+    .title-mini { display: grid; min-height: 126px; margin-top: 14px; place-items: center; border: 1px solid #363b34; border-radius: 9px; background: linear-gradient(140deg, #323b2c, #212823 55%, #3b332a); }
+    .title-mini-inner { text-align: center; }
+    .title-mini strong { display: block; font-family: Georgia, serif; font-size: 25px; font-weight: 500; letter-spacing: -1px; }
+    .title-mini span { display: block; margin-top: 5px; color: #d0d9c4; font-size: 8px; letter-spacing: .18em; text-transform: uppercase; }
+    .mini-meta { display: flex; justify-content: space-between; margin-top: 10px; color: var(--muted); font-size: 9px; }
+    .workflow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 27px; }
+    .workflow-card { padding: 13px; border: 1px solid var(--line); border-radius: 11px; background: #171a19; }
+    .workflow-number { color: var(--lime); font-size: 9px; }
+    .workflow-card h3 { margin-top: 10px; }
+    .workflow-card p { margin: 5px 0 0; font-size: 9px; line-height: 1.5; }
+    .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 15px; margin-bottom: 23px; }
+    .page-head h1 { margin-bottom: 5px; }
+    .editor-layout { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(250px, .85fr); gap: 15px; }
+    .form-label { display: block; margin: 15px 0 7px; color: #c3c8bf; font-size: 10px; font-weight: 600; }
+    .field, textarea {
+      width: 100%; border: 1px solid #353b37; border-radius: 8px; padding: 10px 11px;
+      color: var(--text); background: #131615; font-size: 11px;
+    }
+    textarea { min-height: 156px; resize: vertical; line-height: 1.65; }
+    .field::placeholder, textarea::placeholder { color: #737b72; }
+    .help { margin: 8px 0 0; font-size: 9px; line-height: 1.55; }
+    .row-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+    .preview-box { display: grid; min-height: 270px; margin-top: 14px; place-items: center; overflow: hidden; border: 1px solid #373d35; border-radius: 10px; background: radial-gradient(ellipse at 50% 45%, #414b36, #252b27 62%, #1b201e); }
+    .preview-copy { padding: 20px; text-align: center; transition: transform .6s cubic-bezier(.2,.8,.2,1), opacity .3s; }
+    .preview-copy h2 { font-family: Georgia, serif; font-size: clamp(29px, 4vw, 43px); font-weight: 500; letter-spacing: -1.6px; }
+    .preview-copy p { margin: 9px 0 0; color: #d2dacb; font-size: 9px; letter-spacing: .2em; text-transform: uppercase; }
+    .preview-box.playing .preview-copy { animation: title-in 1.2s ease both; }
+    @keyframes title-in { 0% { opacity: 0; transform: translateY(22px) scale(.96); } 60% { opacity: 1; } 100% { opacity: 1; transform: translateY(0) scale(1); } }
+    .hint { margin: 10px 0 0; font-size: 9px; line-height: 1.6; }
+    .connection-box { display: flex; align-items: flex-start; gap: 13px; padding: 18px; border: 1px solid #46372f; border-radius: 12px; background: #211b18; }
+    .connection-box .status-dot { margin-top: 4px; }
+    .connection-box h2 { font-size: 13px; }
+    .connection-box p { margin: 6px 0 0; font-size: 10px; line-height: 1.6; }
+    .step-list { display: grid; gap: 12px; margin: 16px 0 0; padding: 0; list-style: none; counter-reset: steps; }
+    .step-list li { display: grid; grid-template-columns: 25px 1fr; gap: 11px; color: var(--muted); font-size: 10px; line-height: 1.6; counter-increment: steps; }
+    .step-list li:before { display: grid; width: 23px; height: 23px; place-items: center; border: 1px solid #3b4336; border-radius: 7px; color: var(--lime); content: counter(steps); font-size: 9px; }
+    .step-list strong { color: var(--soft); font-weight: 600; }
+    .feature-list { display: grid; gap: 10px; margin-top: 14px; }
+    .feature-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid #292e2b; font-size: 10px; }
+    .feature-row:last-child { padding-bottom: 0; border: 0; }
+    .feature-row span:last-child { color: var(--muted); text-align: right; }
+    .toast { position: fixed; right: 24px; bottom: 24px; z-index: 8; max-width: min(390px, calc(100vw - 32px)); padding: 12px 15px; border: 1px solid #46513a; border-radius: 10px; color: var(--text); background: #22291e; box-shadow: 0 12px 40px #0008; font-size: 11px; opacity: 0; pointer-events: none; transform: translateY(8px); transition: .2s ease; }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    footer { display: flex; justify-content: space-between; gap: 12px; margin-top: 34px; padding-top: 14px; border-top: 1px solid #252927; color: #737a73; font-size: 9px; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; clip-path: inset(50%); }
+
+    @media (max-width: 980px) {
+      .sidebar { width: 218px; }
+      .main { width: calc(100% - 218px); margin-left: 218px; }
+      .topbar { padding: 0 27px; }
+      .content { padding: 31px 27px 45px; }
+      .hero { grid-template-columns: 1fr .7fr; padding: 23px; }
+      .hero-art { transform: scale(.88); }
+    }
+    @media (max-width: 760px) {
+      .sidebar { width: 248px; transform: translateX(-100%); transition: transform .22s ease; box-shadow: 15px 0 35px #0007; }
+      .sidebar.open { transform: translateX(0); }
+      .main { width: 100%; margin-left: 0; }
+      .topbar { height: 62px; padding: 0 19px; }
+      .menu-toggle { display: block; }
+      .topbar-left { display: flex; align-items: center; gap: 11px; }
+      .content { padding: 28px 19px 40px; }
+      .hero { grid-template-columns: 1fr; padding: 22px; }
+      .hero-art { display: none; }
+      .dashboard-grid, .editor-layout { grid-template-columns: 1fr; }
+      .workflow { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 480px) {
+      .preview-pill { padding: 7px 8px; font-size: 9px; }
+      .top-actions { gap: 8px; }
+      .avatar { width: 28px; height: 28px; }
+      .content { padding-right: 15px; padding-left: 15px; }
+      .hero { min-height: 0; padding: 20px; }
+      .hero-actions { flex-wrap: wrap; }
+      .stats { grid-template-columns: 1fr; gap: 8px; }
+      .stat-card { min-height: 72px; }
+      .workflow { grid-template-columns: 1fr 1fr; }
+      .page-head { align-items: flex-start; flex-direction: column; }
+      footer { flex-direction: column; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *:before, *:after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar" id="sidebar" aria-label="Main navigation">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">R</div>
+        <div><div class="brand-name">Resolve Studio</div><div class="brand-caption">Creative workspace</div></div>
+      </div>
+      <div class="nav-label">Workspace</div>
+      <nav class="nav">
+        <button class="nav-button active" data-view="overview"><span class="nav-icon">⌂</span>Overview</button>
+        <button class="nav-button" data-view="captions"><span class="nav-icon">▤</span>SRT captions</button>
+        <button class="nav-button" data-view="titles"><span class="nav-icon">✳</span>Fusion titles</button>
+        <button class="nav-button" data-view="voiceover"><span class="nav-icon">◖</span>Voiceover</button>
+        <button class="nav-button" data-view="resolve"><span class="nav-icon">◉</span>Resolve connection</button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="local-card">
+          <div class="local-heading"><span class="status-dot"></span>Local MCP server</div>
+          <p id="sidebarConnection">Checking local Resolve connection...</p>
+          <a href="#resolve" data-goto="resolve">Connection details →</a>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="menu-toggle" id="menuToggle" aria-label="Open navigation" aria-expanded="false">☰</button>
+          <div class="crumb">Workspace <span aria-hidden="true">/</span> <strong id="crumbTitle">Overview</strong></div>
+        </div>
+        <div class="top-actions">
+          <div class="preview-pill" id="appMode"><span class="status-dot" id="modeDot"></span><span id="modeLabel">Connecting locally</span></div>
+          <div class="avatar" aria-label="Local workspace">RS</div>
+        </div>
+      </header>
+
+      <div class="content">
+        <section class="page active" id="page-overview" aria-labelledby="welcome-title">
+          <div class="eyebrow">A calmer post-production workflow</div>
+          <h1 id="welcome-title">Make the finishing touches feel effortless.</h1>
+          <p class="intro">Create <strong>timed captions, animated Fusion titles, and voiceovers</strong> for DaVinci Resolve from this local workspace.</p>
+          <div class="notice" id="homeNotice"><span class="notice-icon">ⓘ</span><div><strong>Checking local app...</strong> The Resolve connection stays on this computer.</div></div>
+
+          <div class="hero">
+            <div class="hero-copy">
+              <div class="eyebrow">One project, ready to cut</div>
+              <h2>Bring your story together, frame by frame.</h2>
+              <p>Build the essentials around your edit: clean SRT timing, a motion-ready title, and a voice track that fits the moment.</p>
+              <div class="hero-actions">
+                <button class="button primary" data-goto="captions">Explore the workspace <span aria-hidden="true">↗</span></button>
+                <button class="button" data-goto="resolve">How connection works</button>
+              </div>
+            </div>
+            <div class="hero-art" aria-hidden="true">
+              <div class="orbit"></div>
+              <div class="art-card">
+                <div class="art-top"><span>FUSION TITLE · 24 FPS</span><span>✦</span></div>
+                <div class="art-preview"><div><div class="art-title">The next</div><div class="art-subtitle">chapter starts here</div></div></div>
+                <div class="art-timeline"><span></span><span></span><span></span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="section-heading"><div><h2>Your creative toolkit</h2><p>Designed around the local Resolve Studio MCP server</p></div><span class="tag">3 asset types</span></div>
+          <div class="stats">
+            <div class="stat-card"><div class="stat-icon green">▤</div><div><div class="stat-value">SRT</div><div class="stat-label">Timed captions · UTF-8</div></div></div>
+            <div class="stat-card"><div class="stat-icon pink">✳</div><div><div class="stat-value">Fusion</div><div class="stat-label">Animated Text+ title · 5 sec</div></div></div>
+            <div class="stat-card"><div class="stat-icon blue">◖</div><div><div class="stat-value">WAV</div><div class="stat-label">Gemini voiceover · optional</div></div></div>
+          </div>
+
+          <div class="section-heading"><div><h2>Preview the workflow</h2><p>Sample project content for this frontend preview</p></div></div>
+          <div class="dashboard-grid">
+            <div class="panel">
+              <div class="panel-head"><div><h3>Caption sequence</h3><p>Launch film · sample timing</p></div><span class="tag">3 cues</span></div>
+              <div class="caption-list">
+                <div class="caption-row"><span class="timecode">0.0–2.4s</span><span class="caption-text">Every great idea begins somewhere.</span></div>
+                <div class="caption-row"><span class="timecode">2.4–4.8s</span><span class="caption-text">Make room for what comes next.</span></div>
+                <div class="caption-row"><span class="timecode">4.8–7.0s</span><span class="caption-text">Your story. In motion.</span></div>
+              </div>
+              <button class="text-link" data-goto="captions">Open caption workspace →</button>
+            </div>
+            <div class="panel">
+              <div class="panel-head"><div><h3>Title treatment</h3><p>Minimal / editorial</p></div><span class="tag">5 seconds</span></div>
+              <div class="title-mini"><div class="title-mini-inner"><strong>The next chapter</strong><span>starts here</span></div></div>
+              <div class="mini-meta"><span>Fusion Text+</span><span>24 fps</span></div>
+            </div>
+          </div>
+          <div class="workflow">
+            <div class="workflow-card"><div class="workflow-number">01 / PREPARE</div><h3>Shape the words</h3><p>Draft narration and caption cues for your cut.</p></div>
+            <div class="workflow-card"><div class="workflow-number">02 / GENERATE</div><h3>Create assets</h3><p>Create SRT, Fusion, or WAV files directly from this workspace.</p></div>
+            <div class="workflow-card"><div class="workflow-number">03 / IMPORT</div><h3>Open in Resolve</h3><p>Import assets or use supported local Resolve tools.</p></div>
+            <div class="workflow-card"><div class="workflow-number">04 / REFINE</div><h3>Finish the edit</h3><p>Review timing, placement, and narration in your project.</p></div>
+          </div>
+        </section>
+
+        <section class="page" id="page-captions" aria-labelledby="captions-title">
+          <div class="page-head"><div><div class="eyebrow">Asset workspace · 01</div><h1 id="captions-title">SRT captions</h1><p class="intro">Edit caption cues and save an SRT into your local ResolveStudio folder.</p></div><span class="tag">SubRip · UTF-8</span></div>
+          <div class="editor-layout">
+            <div class="panel">
+              <div class="panel-head"><div><h2>Caption cues</h2><p>One cue per line: start seconds | end seconds | text</p></div></div>
+              <label class="form-label" for="captionInput">Caption cues</label>
+              <textarea id="captionInput" spellcheck="false">0 | 2.4 | Every great idea begins somewhere.
+2.4 | 4.8 | Make room for what comes next.
+4.8 | 7 | Your story. In motion.</textarea>
+              <p class="help">Enter numeric start and end times in seconds. Use a vertical bar between each time and the caption.</p>
+              <label class="form-label" for="srtName">Output filename</label><input class="field" id="srtName" value="captions" maxlength="80">
+              <div class="hero-actions">
+                <button class="button primary" id="downloadSrt">Create SRT file</button>
+                <button class="button" id="resetCaptions">Reset sample</button>
+              </div>
+            </div>
+            <div class="panel">
+              <div class="panel-head"><div><h2>Timing notes</h2><p>Make every cue easy to read</p></div></div>
+              <div class="feature-list">
+                <div class="feature-row"><span>Order</span><span>Chronological</span></div>
+                <div class="feature-row"><span>Input timebase</span><span>Seconds</span></div>
+                <div class="feature-row"><span>Output format</span><span>.srt · UTF-8</span></div>
+                <div class="feature-row"><span>Default save folder</span><span>Videos\ResolveStudio</span></div>
+              </div>
+              <p class="hint">The file is saved under Videos\ResolveStudio. Review cue timing in Resolve before delivery.</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="page" id="page-titles" aria-labelledby="titles-title">
+          <div class="page-head"><div><div class="eyebrow">Asset workspace · 02</div><h1 id="titles-title">Fusion titles</h1><p class="intro">Preview the animation, then create an importable Fusion composition.</p></div><span class="tag">Text+ · 5 seconds</span></div>
+          <div class="editor-layout">
+            <div class="panel">
+              <div class="panel-head"><div><h2>Title settings</h2><p>Update the local preview</p></div></div>
+              <label class="form-label" for="titleText">Main title</label><input class="field" id="titleText" maxlength="70" value="The next chapter">
+              <label class="form-label" for="subtitleText">Subtitle</label><input class="field" id="subtitleText" maxlength="90" value="Starts here">
+              <div class="row-fields">
+                <div><label class="form-label" for="fps">Frame rate</label><select class="field" id="fps"><option>24</option><option>25</option><option>30</option><option>60</option></select></div>
+                <div><label class="form-label">Duration</label><div class="field" aria-label="Five seconds">5 seconds</div></div>
+              </div>
+              <label class="form-label" for="titleName">Output filename</label><input class="field" id="titleName" value="motion-title" maxlength="80">
+              <div class="hero-actions"><button class="button" id="playTitle">▶ Preview animation</button><button class="button primary" id="createFusion">Create Fusion title</button></div>
+            </div>
+            <div class="panel">
+              <div class="panel-head"><div><h2>Motion preview</h2><p>A sample title card</p></div><span class="tag">LIVE PREVIEW</span></div>
+              <div class="preview-box" id="titlePreview"><div class="preview-copy"><h2 id="previewTitle">The next chapter</h2><p id="previewSubtitle">Starts here</p></div></div>
+              <p class="hint">Creates a five-second animated Fusion Text+ composition. Import the generated <code>.setting</code> file into DaVinci Resolve.</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="page" id="page-voiceover" aria-labelledby="voiceover-title">
+          <div class="page-head"><div><div class="eyebrow">Asset workspace · 03</div><h1 id="voiceover-title">Voiceover</h1><p class="intro">Create a Gemini-generated WAV track from your narration.</p></div><span class="tag">WAV · Gemini TTS</span></div>
+          <div class="editor-layout">
+            <div class="panel">
+              <div class="panel-head"><div><h2>Narration draft</h2><p>Generate speech from your script</p></div></div>
+              <label class="form-label" for="scriptText">Voiceover script</label>
+              <textarea id="scriptText" maxlength="8000">Every great idea begins somewhere. Make room for what comes next. Your story, in motion.</textarea>
+              <div class="mini-meta"><span id="wordCount">14 words</span><span id="durationEstimate">About 6 sec</span></div>
+              <label class="form-label" for="voiceStyle">Delivery direction</label><input class="field" id="voiceStyle" value="Clear, warm narration">
+              <div class="row-fields">
+                <div><label class="form-label" for="voiceName">Voice</label><input class="field" id="voiceName" value="Kore"></div>
+                <div><label class="form-label" for="voiceNameOut">Output filename</label><input class="field" id="voiceNameOut" value="voiceover" maxlength="80"></div>
+              </div>
+              <div class="hero-actions"><button class="button primary" id="generateVoiceover">Generate WAV voiceover</button></div>
+              <p class="help">Script limit: 8,000 characters. Requires <code>GEMINI_API_KEY</code>. Estimated duration uses a rough 145 words-per-minute pace.</p>
+            </div>
+            <div class="panel">
+              <div class="panel-head"><div><h2>Before generating</h2><p>Requirements handled by the MCP server</p></div></div>
+              <ol class="step-list">
+                <li><div><strong>Set the API key</strong><br>Provide <code>GEMINI_API_KEY</code> in the environment used to launch your MCP client.</div></li>
+                <li><div><strong>Choose a voice and style</strong><br>The tool defaults to Kore and clear, warm narration.</div></li>
+                <li><div><strong>Generate and review</strong><br>The server saves a WAV file under Videos\ResolveStudio by default.</div></li>
+                <li><div><strong>Import into Resolve</strong><br>Use Resolve connection to import the WAV into the project's Media Pool.</div></li>
+              </ol>
+              <p class="hint">Voiceovers are optional. Captions and Fusion titles do not require a Gemini API key.</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="page" id="page-resolve" aria-labelledby="resolve-title">
+          <div class="page-head"><div><div class="eyebrow">Local integration</div><h1 id="resolve-title">Resolve connection</h1><p class="intro">Check your local Resolve project and run common import and timeline actions.</p></div><span class="tag">Windows · local app</span></div>
+          <div class="connection-box"><span class="status-dot" id="resolveDot"></span><div><h2 id="resolveStatusTitle">Checking Resolve...</h2><p id="resolveStatusText">Contacting the local Resolve scripting bridge.</p></div></div>
+          <div class="editor-layout" style="margin-top:15px">
+            <div class="panel">
+              <div class="panel-head"><div><h2>Timeline actions</h2><p>Use absolute paths to local media files</p></div></div>
+              <label class="form-label" for="timelineName">New timeline name</label><input class="field" id="timelineName" value="Resolve Studio Edit" maxlength="100">
+              <label class="form-label" for="videoPaths">Video or image files (one absolute path per line)</label>
+              <textarea id="videoPaths" placeholder="C:\Videos\shot1.mp4&#10;C:\Videos\shot2.mp4"></textarea>
+              <div class="hero-actions"><button class="button primary" id="createTimeline">Create timeline</button></div>
+              <label class="form-label" for="mediaPaths">Import files to Media Pool (one absolute path per line)</label>
+              <textarea id="mediaPaths" placeholder="C:\Users\You\Videos\ResolveStudio\voiceover.wav&#10;C:\Users\You\Videos\ResolveStudio\captions.srt"></textarea>
+              <div class="hero-actions"><button class="button" id="importMedia">Import files</button></div>
+              <label class="form-label" for="fusionPath">Attach Fusion .setting to a clip on video track 1</label><input class="field" id="fusionPath" placeholder="C:\Users\You\Videos\ResolveStudio\motion-title.setting">
+              <label class="form-label" for="clipIndex">Clip index (starting at 0)</label><input class="field" type="number" id="clipIndex" value="0" min="0">
+              <div class="hero-actions"><button class="button" id="attachTitle">Attach Fusion title</button><button class="button" id="refreshResolve">Refresh status</button></div>
+            </div>
+            <div class="panel">
+              <div class="panel-head"><div><h2>Enable Resolve access</h2><p>One-time DaVinci setting</p></div></div>
+              <ol class="step-list">
+                <li><div><strong>Open Resolve preferences</strong><br>Go to Preferences → System → General.</div></li>
+                <li><div><strong>Allow local scripting</strong><br>Set External scripting using to <strong>Local</strong>, save, and restart Resolve.</div></li>
+                <li><div><strong>Open a project</strong><br>Timeline actions require an open Resolve project. This app stays bound to 127.0.0.1 on your PC.</div></li>
+              </ol>
+              <div class="feature-list">
+                <div class="feature-row"><span>Current project</span><span id="resolveProject">—</span></div>
+                <div class="feature-row"><span>Current timeline</span><span id="resolveTimeline">—</span></div>
+                <div class="feature-row"><span>Output folder</span><span>Videos\ResolveStudio</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="editor-layout" style="margin-top:15px">
+            <div class="panel">
+              <div class="panel-head"><div><h2>Connect Claude or Gemini</h2><p>Optional: keep using the MCP server in chat</p></div></div>
+              <ol class="step-list">
+                <li><div><strong>Configure your client</strong><br>Add <code>resolve_studio_mcp.ps1</code> as an MCP server in Claude Desktop or Gemini CLI. The project README has example configuration.</div></li>
+                <li><div><strong>Use the UI or model chat</strong><br>This browser uses the same local tools. Claude and Gemini can also call them from chat.</div></li>
+              </ol>
+            </div>
+          </div>
+        </section>
+        <footer><span>Resolve Studio · Local creative workspace</span><span>Frontend preview · No backend connection</span></footer>
+      </div>
+    </main>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script>
+    (function () {
+      var names = { overview: "Overview", captions: "SRT captions", titles: "Fusion titles", voiceover: "Voiceover", resolve: "Resolve connection" };
+      var navButtons = Array.prototype.slice.call(document.querySelectorAll(".nav-button"));
+      var pages = Array.prototype.slice.call(document.querySelectorAll(".page"));
+      var sidebar = document.getElementById("sidebar");
+      var menuToggle = document.getElementById("menuToggle");
+      var toastTimer;
+
+      function showToast(message) {
+        var toast = document.getElementById("toast");
+        toast.textContent = message;
+        toast.classList.add("show");
+        window.clearTimeout(toastTimer);
+        toastTimer = window.setTimeout(function () { toast.classList.remove("show"); }, 2800);
+      }
+
+      var localBackend = false;
+      function setMode(label, connected) {
+        document.getElementById("modeLabel").textContent = label;
+        document.getElementById("modeDot").classList.toggle("connected", Boolean(connected));
+      }
+
+      async function callTool(name, argumentsValue) {
+        if (!localBackend) throw new Error("Open this page through start_app.ps1 to use the local tools.");
+        var response = await fetch("/api/tools", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: name, arguments: argumentsValue || {} })
+        });
+        var result = await response.json();
+        if (!response.ok || !result.ok) throw new Error(result.error || "The local operation failed.");
+        return result;
+      }
+
+      function withBusyButton(button, action) {
+        button.disabled = true;
+        Promise.resolve().then(action).catch(function (error) {
+          showToast(error.message || "The local operation failed.");
+        }).finally(function () {
+          button.disabled = false;
+        });
+      }
+
+      async function refreshResolveStatus() {
+        var title = document.getElementById("resolveStatusTitle");
+        var detail = document.getElementById("resolveStatusText");
+        var dot = document.getElementById("resolveDot");
+        if (!localBackend) {
+          title.textContent = "Local app is not running";
+          detail.textContent = "Open start_app.ps1 to connect this page to the local Resolve tools.";
+          dot.classList.remove("connected");
+          return;
+        }
+        title.textContent = "Checking DaVinci Resolve...";
+        detail.textContent = "Contacting the local scripting bridge.";
+        try {
+          var result = await callTool("get_resolve_status", {});
+          var status = result.status;
+          var connected = Boolean(status && status.connected);
+          dot.classList.toggle("connected", connected);
+          document.getElementById("resolveProject").textContent = status && status.project || "—";
+          document.getElementById("resolveTimeline").textContent = status && status.timeline || "—";
+          if (connected) {
+            title.textContent = "Connected to DaVinci Resolve";
+            detail.textContent = "Project: " + status.project + (status.timeline ? " · Timeline: " + status.timeline : " · Open a timeline to use timeline actions.");
+            document.getElementById("sidebarConnection").textContent = "Connected to " + status.project + ".";
+            setMode("Resolve connected", true);
+          } else {
+            title.textContent = status && status.running ? "Resolve is running; scripting needs setup" : "DaVinci Resolve is not connected";
+            detail.textContent = status && status.connectionError || "Open Resolve, enable Local scripting in Preferences, and restart it.";
+            document.getElementById("sidebarConnection").textContent = "Enable Local scripting in Resolve Preferences.";
+            setMode("Resolve setup needed", false);
+          }
+        } catch (error) {
+          title.textContent = "Could not check Resolve";
+          detail.textContent = error.message;
+          dot.classList.remove("connected");
+          setMode("Local service error", false);
+        }
+      }
+
+      async function initializeLocalApp() {
+        try {
+          var response = await fetch("/api/health", { cache: "no-store" });
+          var result = await response.json();
+          if (!response.ok || !result.ok) throw new Error("Local service is unavailable.");
+          localBackend = true;
+          setMode("Local app", true);
+          document.getElementById("sidebarConnection").textContent = "Local app ready. Checking Resolve...";
+          document.getElementById("homeNotice").innerHTML = "<span class=\"notice-icon\">✓</span><div><strong>Local app is ready.</strong> Generated assets are saved on this computer and Resolve actions stay local.</div>";
+          document.querySelector("footer span:last-child").textContent = "Local app · Resolve tools available";
+          await refreshResolveStatus();
+        } catch (error) {
+          localBackend = false;
+          setMode("Hosted preview", false);
+          document.getElementById("sidebarConnection").textContent = "Preview only. Start the local app for Resolve tools.";
+          document.getElementById("homeNotice").innerHTML = "<span class=\"notice-icon\">ⓘ</span><div><strong>GitHub Pages preview.</strong> The hosted page cannot reach DaVinci Resolve. Run <code>start_app.ps1</code> on your PC to use the local tools.</div>";
+          document.querySelector("footer span:last-child").textContent = "Hosted preview · no Resolve connection";
+          refreshResolveStatus();
+        }
+      }
+
+      function navigate(view) {
+        if (!names[view]) return;
+        pages.forEach(function (page) { page.classList.toggle("active", page.id === "page-" + view); });
+        navButtons.forEach(function (button) {
+          var active = button.getAttribute("data-view") === view;
+          button.classList.toggle("active", active);
+          if (active) button.setAttribute("aria-current", "page");
+          else button.removeAttribute("aria-current");
+        });
+        document.getElementById("crumbTitle").textContent = names[view];
+        sidebar.classList.remove("open");
+        menuToggle.setAttribute("aria-expanded", "false");
+        window.scrollTo(0, 0);
+      }
+
+      navButtons.forEach(function (button) {
+        button.addEventListener("click", function () { navigate(button.getAttribute("data-view")); });
+      });
+      document.querySelectorAll("[data-goto]").forEach(function (button) {
+        button.addEventListener("click", function (event) {
+          event.preventDefault();
+          navigate(button.getAttribute("data-goto"));
+        });
+      });
+      menuToggle.addEventListener("click", function () {
+        var open = sidebar.classList.toggle("open");
+        menuToggle.setAttribute("aria-expanded", String(open));
+      });
+
+      var titleText = document.getElementById("titleText");
+      var subtitleText = document.getElementById("subtitleText");
+      function updateTitlePreview() {
+        document.getElementById("previewTitle").textContent = titleText.value || "Your title";
+        document.getElementById("previewSubtitle").textContent = subtitleText.value || "Add a subtitle";
+      }
+      titleText.addEventListener("input", updateTitlePreview);
+      subtitleText.addEventListener("input", updateTitlePreview);
+      document.getElementById("playTitle").addEventListener("click", function () {
+        var preview = document.getElementById("titlePreview");
+        preview.classList.remove("playing");
+        void preview.offsetWidth;
+        preview.classList.add("playing");
+      });
+
+      document.getElementById("createFusion").addEventListener("click", function () {
+        var button = this;
+        withBusyButton(button, async function () {
+          var result = await callTool("create_fusion_title", {
+            text: titleText.value,
+            subtitle: subtitleText.value,
+            fps: Number(document.getElementById("fps").value),
+            output_name: document.getElementById("titleName").value
+          });
+          showToast(result.text);
+        });
+      });
+
+      function timestamp(seconds) {
+        var total = Math.round(seconds * 1000);
+        var hours = Math.floor(total / 3600000);
+        var minutes = Math.floor((total % 3600000) / 60000);
+        var wholeSeconds = Math.floor((total % 60000) / 1000);
+        var millis = total % 1000;
+        function pad(value, size) { return String(value).padStart(size, "0"); }
+        return pad(hours, 2) + ":" + pad(minutes, 2) + ":" + pad(wholeSeconds, 2) + "," + pad(millis, 3);
+      }
+      document.getElementById("downloadSrt").addEventListener("click", function () {
+        var lines = document.getElementById("captionInput").value.split(/\r?\n/).filter(function (line) { return line.trim(); });
+        var cues = [];
+        for (var i = 0; i < lines.length; i++) {
+          var parts = lines[i].split("|");
+          var start = Number((parts[0] || "").trim());
+          var end = Number((parts[1] || "").trim());
+          var text = parts.slice(2).join("|").trim();
+          if (parts.length < 3 || !(parts[0] || "").trim() || !(parts[1] || "").trim() || !Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end <= start || !text) {
+            showToast("Cue " + (i + 1) + " is invalid. Use start | end | caption.");
+            return;
+          }
+          if (i && start < cues[i - 1].end) {
+            showToast("Cue " + (i + 1) + " overlaps the previous cue.");
+            return;
+          }
+          cues.push({ start: start, end: end, text: text });
+        }
+        if (!cues.length) { showToast("Add at least one caption cue first."); return; }
+        if (localBackend) {
+          var outputName = document.getElementById("srtName").value.trim();
+          if (!outputName) { showToast("Enter an output filename."); return; }
+          withBusyButton(this, async function () {
+            var result = await callTool("create_srt", { captions: cues, output_name: outputName });
+            showToast(result.text);
+          });
+          return;
+        }
+        var content = cues.map(function (cue, index) {
+          return (index + 1) + "\r\n" + timestamp(cue.start) + " --> " + timestamp(cue.end) + "\r\n" + cue.text;
+        }).join("\r\n\r\n") + "\r\n";
+        var blob = new Blob(["\uFEFF" + content], { type: "text/plain;charset=utf-8" });
+        var url = URL.createObjectURL(blob);
+        var link = document.createElement("a");
+        link.href = url;
+        link.download = "resolve-studio-sample.srt";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+        showToast("Sample SRT downloaded by your browser.");
+      });
+      document.getElementById("resetCaptions").addEventListener("click", function () {
+        document.getElementById("captionInput").value = "0 | 2.4 | Every great idea begins somewhere.\n2.4 | 4.8 | Make room for what comes next.\n4.8 | 7 | Your story. In motion.";
+        showToast("Sample caption sequence restored.");
+      });
+
+      var scriptText = document.getElementById("scriptText");
+      function updateScriptStats() {
+        var words = scriptText.value.trim().split(/\s+/).filter(Boolean).length;
+        document.getElementById("wordCount").textContent = words + (words === 1 ? " word" : " words");
+        document.getElementById("durationEstimate").textContent = "About " + Math.max(1, Math.ceil(words / 145 * 60)) + " sec";
+      }
+      scriptText.addEventListener("input", updateScriptStats);
+      updateScriptStats();
+
+      document.getElementById("generateVoiceover").addEventListener("click", function () {
+        var button = this;
+        withBusyButton(button, async function () {
+          var result = await callTool("generate_voiceover", {
+            text: scriptText.value,
+            voice: document.getElementById("voiceName").value.trim() || "Kore",
+            style: document.getElementById("voiceStyle").value.trim(),
+            output_name: document.getElementById("voiceNameOut").value.trim()
+          });
+          showToast(result.text);
+        });
+      });
+
+      function readPathLines(elementId) {
+        return document.getElementById(elementId).value.split(/\r?\n/).map(function (path) {
+          return path.trim();
+        }).filter(Boolean);
+      }
+
+      document.getElementById("createTimeline").addEventListener("click", function () {
+        var button = this;
+        withBusyButton(button, async function () {
+          var paths = readPathLines("videoPaths");
+          if (!paths.length) throw new Error("Add at least one absolute video or image path.");
+          var result = await callTool("resolve_create_timeline", {
+            name: document.getElementById("timelineName").value.trim(),
+            video_files: paths
+          });
+          showToast(result.text);
+          await refreshResolveStatus();
+        });
+      });
+
+      document.getElementById("importMedia").addEventListener("click", function () {
+        var button = this;
+        withBusyButton(button, async function () {
+          var paths = readPathLines("mediaPaths");
+          if (!paths.length) throw new Error("Add at least one absolute file path to import.");
+          var result = await callTool("resolve_import_media", { paths: paths });
+          showToast(result.text);
+        });
+      });
+
+      document.getElementById("attachTitle").addEventListener("click", function () {
+        var button = this;
+        withBusyButton(button, async function () {
+          var path = document.getElementById("fusionPath").value.trim();
+          if (!path) throw new Error("Enter the full path to a Fusion .setting file.");
+          var result = await callTool("resolve_attach_fusion_title", {
+            title_file: path,
+            clip_index: Number(document.getElementById("clipIndex").value)
+          });
+          showToast(result.text);
+          await refreshResolveStatus();
+        });
+      });
+
+      document.getElementById("refreshResolve").addEventListener("click", function () {
+        withBusyButton(this, refreshResolveStatus);
+      });
+      initializeLocalApp();
+    }());
+  </script>
+</body>
+</html>
